@@ -22,3 +22,6 @@
 [submodule "app/src/main/imgui-java"]
 	path = app/src/main/imgui-java
 	url = https://github.com/SpaiR/imgui-java
+[submodule "app/src/main/imgui-moulberry"]
+	path = app/src/main/imgui-moulberry
+	url = https://github.com/Moulberry/imgui-java

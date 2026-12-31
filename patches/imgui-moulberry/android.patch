@@ -1,0 +1,88 @@
+diff --git a/buildSrc/src/main/groovy/tool/generator/GenerateLibs.groovy b/buildSrc/src/main/groovy/tool/generator/GenerateLibs.groovy
+index d44344c..1f0164f 100644
+--- a/buildSrc/src/main/groovy/tool/generator/GenerateLibs.groovy
++++ b/buildSrc/src/main/groovy/tool/generator/GenerateLibs.groovy
+@@ -34,6 +34,8 @@ class GenerateLibs extends DefaultTask {
+     private final boolean forLinux = buildEnvs?.contains('linux')
+     private final boolean forMac = buildEnvs?.contains('macos')
+     private final boolean forMacArm64 = buildEnvs?.contains('macosarm64')
++    private final boolean forAndroid = buildEnvs?.contains('android')
++    private final String[] androidAbis = (System.getProperty('androidAbis') ?: 'arm64-v8a,armeabi-v7a,x86,x86_64').split(',')
+ 
+     private final boolean isLocal = System.properties.containsKey('local')
+     private final boolean withFreeType = Boolean.valueOf(System.properties.getProperty('freetype', 'false'))
+@@ -60,6 +62,7 @@ class GenerateLibs extends DefaultTask {
+         new File(jniDir).deleteDir()
+         new File(tmpDir).deleteDir()
+         new File("$rootDir/$libsDirName").deleteDir()
++        if (forAndroid) new File("$rootDir/libs").deleteDir()
+ 
+         // Generate h/cpp files for JNI
+         new NativeCodeGenerator().generate(sourceDir, classpath, jniDir)
+@@ -134,6 +137,10 @@ class GenerateLibs extends DefaultTask {
+             buildTargets += createMacTarget(Architecture.ARM)
+         }
+ 
++        if (forAndroid) {
++            buildTargets += createAndroidTarget()
++        }
++
+         new AntScriptGenerator().generate(buildConfig, buildTargets)
+ 
+         // Generate native libraries
+@@ -149,6 +156,8 @@ class GenerateLibs extends DefaultTask {
+             BuildExecutor.executeAnt(jniDir + '/build-macosx64.xml', commonParams)
+         if (forMacArm64)
+             BuildExecutor.executeAnt(jniDir + '/build-macosxarm64.xml', commonParams)
++        if (forAndroid)
++            BuildExecutor.executeAnt(jniDir + '/build-android.xml', commonParams)
+ 
+         BuildExecutor.executeAnt(jniDir + '/build.xml', '-v', 'pack-natives')
+ 
+@@ -164,6 +173,23 @@ class GenerateLibs extends DefaultTask {
+ 
+     void checkLibExist(String libName) {
+         def path = new File("$rootDir/$libsDirName/$libName")
++
++        if (forAndroid) {
++            androidAbis.each { abi ->
++                def src = new File("$rootDir/libs/$abi/libimgui-java.so")
++                if (!src.exists()) {
++                    throw new IllegalStateException("$src does not exist")
++                }
++                def dstDir = new File("$rootDir/$libsDirName/android/$abi")
++                dstDir.mkdirs()
++                project.copy { CopySpec spec ->
++                    spec.from(src)
++                    spec.into(dstDir)
++                    spec.rename('libimgui-java.so', 'libimgui-java64.so')
++                }
++                checkLibExist("android/$abi/libimgui-java64.so")
++            }
++        }
+         if (!path.exists()) {
+             logger.error("Failed to build $libName!")
+             throw new IllegalStateException("$path does not exist")
+@@ -181,6 +207,22 @@ class GenerateLibs extends DefaultTask {
+         return macTarget
+     }
+ 
++    BuildTarget createAndroidTarget() {
++        def androidTarget = BuildTarget.newDefaultTarget(Os.Android, Architecture.Bitness._32)
++        androidTarget.buildFileName = 'build-android.xml'
++        androidTarget.androidABIs = androidAbis
++        androidTarget.androidApplicationMk = [
++                'APP_PLATFORM := android-21',
++                'APP_STL := c++_static',
++                'APP_CPPFLAGS += -fexceptions -frtti'
++        ] as String[]
++        // jnigen's default forces 4K pages; keep NDK r28+ 16K default.
++        androidTarget.linkerFlags = '-lm'
++        androidTarget.cppFlags += ' -D_GNU_SOURCE'
++        requireCpp17(androidTarget)
++        return androidTarget
++    }
++
+     void requireCpp17(BuildTarget target) {
+         target.cppFlags = target.cppFlags.replace(' -std=c++14', '')
+         if (!target.cppFlags.contains('-std=c++17')) {

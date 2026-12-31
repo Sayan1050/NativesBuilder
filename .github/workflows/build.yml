@@ -50,6 +50,26 @@ jobs:
             install -D "imgui-binding/build/libsNative/android/$abi/libimgui-java64.so" \
               "../jniLibs/$abi/libimgui-java64.so"
           done
+      - name: Build Moulberry imgui natives
+        run: |
+          set -euo pipefail
+          ndk=$(sed -nE "s/.*ndkVersion[ =]*[\"']([0-9.]+)[\"'].*/\1/p" app/build.gradle | head -n1)
+          export NDK_HOME="$ANDROID_HOME/ndk/${ndk:?ndkVersion not found}"
+          export MAKEFLAGS="-j$(nproc)" NDK_CCACHE=ccache
+
+          pushd ./app/src/main/imgui-moulberry
+          git submodule update --init --recursive
+          git apply ../../../../patches/imgui-moulberry/android.patch
+          { grep -rl JNI_VERSION_1_8 imgui-binding/src/main/native || true; } | xargs -r sed -i s/JNI_VERSION_1_8/JNI_VERSION_1_6/g
+          ./gradlew imgui-binding:generateLibs -Denvs=android -Dlocal --no-daemon
+
+          for abi in arm64-v8a armeabi-v7a x86 x86_64; do
+            out="../jniLibs/$abi/libimgui-moulberry92-java64.so"
+            install -D "imgui-binding/build/libsNative/android/$abi/libimgui-java64.so" "$out"
+            nm -D "$out" | grep Java_imgui_moulberry92_ >/dev/null
+          done
+          popd
+
       - name: Apply ZSTD patches
         run: |
           pushd ./app/src/main/zstd; git apply --verbose --ignore-space-change --ignore-whitespace ../../../../patches/zstd-dh/break_droidcringe.patch; git apply --verbose --ignore-space-change --ignore-whitespace ../../../../patches/zstd/*.patch; popd
