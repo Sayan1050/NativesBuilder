@@ -17,10 +17,10 @@ jobs:
         with:
           fetch-depth: 1
           submodules: recursive
-      - name: Set up JDK 11
+      - name: Set up JDK 21
         uses: actions/setup-java@v5
         with:
-          java-version: '11'
+          java-version: '21'
           distribution: 'temurin'
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
@@ -33,6 +33,22 @@ jobs:
           max-size: 150M
       - name: Verify CCache
         run: command -v ccache && ccache --version
+      - name: Build imgui-java natives
+        run: |
+          set -euo pipefail
+          ndk=$(sed -nE "s/.*ndkVersion[ =]*[\"']([0-9.]+)[\"'].*/\1/p" app/build.gradle | head -n1)
+          export NDK_HOME="$ANDROID_HOME/ndk/${ndk:?ndkVersion not found}"
+          [ -d "$NDK_HOME" ] || "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$ndk"
+          command -v ant >/dev/null || { sudo apt-get update && sudo apt-get install -y ant; }
+
+          cd app/src/main/imgui-java
+          git apply --verbose ../../../../patches/imgui-java/android.patch
+          ./gradlew imgui-binding:generateLibs -Denvs=android -Dlocal --no-daemon
+
+          for abi in arm64-v8a armeabi-v7a x86 x86_64; do
+            install -D "imgui-binding/build/libsNative/android/$abi/libimgui-java64.so" \
+              "../jniLibs/$abi/libimgui-java64.so"
+          done
       - name: Apply ZSTD patches
         run: |
           pushd ./app/src/main/zstd; git apply --verbose --ignore-space-change --ignore-whitespace ../../../../patches/zstd-dh/break_droidcringe.patch; git apply --verbose --ignore-space-change --ignore-whitespace ../../../../patches/zstd/*.patch; popd

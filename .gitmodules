@@ -19,3 +19,6 @@
 [submodule "app/src/main/sqlite-jdbc"]
 	path = app/src/main/sqlite-jdbc
 	url = https://github.com/xerial/sqlite-jdbc
+[submodule "app/src/main/imgui-java"]
+	path = app/src/main/imgui-java
+	url = https://github.com/SpaiR/imgui-java
