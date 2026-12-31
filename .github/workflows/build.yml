@@ -43,6 +43,7 @@ jobs:
 
           cd app/src/main/imgui-java
           git apply --verbose ../../../../patches/imgui-java/android.patch
+          grep -rl JNI_VERSION_1_8 imgui-binding/src/main/native | xargs sed -i s/JNI_VERSION_1_8/JNI_VERSION_1_6/g
           ./gradlew imgui-binding:generateLibs -Denvs=android -Dlocal --no-daemon
 
           for abi in arm64-v8a armeabi-v7a x86 x86_64; do
