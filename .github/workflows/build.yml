@@ -39,6 +39,7 @@ jobs:
           ndk=$(sed -nE "s/.*ndkVersion[ =]*[\"']([0-9.]+)[\"'].*/\1/p" app/build.gradle | head -n1)
           export NDK_HOME="$ANDROID_HOME/ndk/${ndk:?ndkVersion not found}"
           [ -d "$NDK_HOME" ] 
+          export MAKEFLAGS="-j$(nproc)" NDK_CCACHE=ccache
 
           cd app/src/main/imgui-java
           git apply --verbose ../../../../patches/imgui-java/android.patch
