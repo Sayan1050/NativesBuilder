@@ -30,7 +30,7 @@ jobs:
         uses: jianmingyong/ccache-action@v1
         with:
           ccache-key-prefix: ccache_cache_1
-          max-size: 150M
+          max-size: 1G
       - name: Verify CCache
         run: command -v ccache && ccache --version
       - name: Build imgui-java natives
