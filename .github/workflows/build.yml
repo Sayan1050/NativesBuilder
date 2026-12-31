@@ -65,7 +65,9 @@ jobs:
 
           for abi in arm64-v8a armeabi-v7a x86 x86_64; do
             out="../jniLibs/$abi/libimgui-moulberry92-java64.so"
-            install -D "imgui-binding/build/libsNative/android/$abi/libimgui-java64.so" "$out"
+            so=$(find imgui-binding/build -name "libimgui*.so" -path "*/$abi/*" -not -path "*/obj/*" -print -quit)
+            [ -n "$so" ] || { find imgui-binding/build -name "*.so"; exit 1; }
+            install -D "$so" "$out"
             nm -D "$out" | grep Java_imgui_moulberry92_ >/dev/null
           done
           popd
