@@ -38,8 +38,7 @@ jobs:
           set -euo pipefail
           ndk=$(sed -nE "s/.*ndkVersion[ =]*[\"']([0-9.]+)[\"'].*/\1/p" app/build.gradle | head -n1)
           export NDK_HOME="$ANDROID_HOME/ndk/${ndk:?ndkVersion not found}"
-          [ -d "$NDK_HOME" ] || "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$ndk"
-          command -v ant >/dev/null || { sudo apt-get update && sudo apt-get install -y ant; }
+          [ -d "$NDK_HOME" ] 
 
           cd app/src/main/imgui-java
           git apply --verbose ../../../../patches/imgui-java/android.patch
